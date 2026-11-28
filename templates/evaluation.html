@@ -1,0 +1,36 @@
+{% extends "base.html" %}{% block title %}Evaluation{% endblock %}{% block main %}
+{% set tn = best.cm[0][0] %}{% set fp = best.cm[0][1] %}{% set fn = best.cm[1][0] %}{% set tp = best.cm[1][1] %}
+<section class="dark"><div class="shell sec"><p class="eyebrow">Evaluation · {{ s.best }}</p><h1>How well does it work?</h1>
+<p class="lede">All figures come from the held-out test set: {{ s.split.test }} patients the model never saw in training or tuning. The dataset includes glucose and HbA1c, so it measures diagnosis, not early detection.</p>
+<div class="stats"><div class="stat"><b>{{ '%.2f'|format(best.auc) }}</b><span>ROC-AUC<br><small>{{ '%.2f'|format(best.ci.auc[0]) }} to {{ '%.2f'|format(best.ci.auc[1]) }}</small></span></div>
+<div class="stat"><b>{{ (best.recall*100)|round|int }}%</b><span>Recall<br><small>{{ (best.ci.recall[0]*100)|round|int }}% to {{ (best.ci.recall[1]*100)|round|int }}%</small></span></div>
+<div class="stat"><b>{{ (best.precision*100)|round|int }}%</b><span>Precision</span></div></div>
+<p class="fine">Ranges are 95% bootstrap intervals.</p></div></section>
+<section class="shell sec"><h2>How it was tested</h2><ul class="plain">
+<li><b>Positive class:</b> diabetic (1). <b>Negative class:</b> non-diabetic (0).</li>
+<li><b>Threshold:</b> a patient is classified as diabetic when the score is {{ '%.2f'|format(best.threshold) }} or higher. It was chosen using training data only (cross-validation), at the point that best balances finding diabetic patients against false alarms (Youden's J). The test set played no part.</li>
+<li><b>ROC-AUC</b> is calculated from the continuous scores, not the yes/no labels, so it does not depend on any threshold.</li></ul></section>
+<section class="tint"><div class="shell sec"><h2>All four models</h2><div class="tw"><table>
+<thead><tr><th scope="col">Model</th><th scope="col">Accuracy</th><th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">F1</th><th scope="col">ROC-AUC</th><th scope="col">CV AUC ± SD</th></tr></thead><tbody>
+{% for n,m in s.models.items() %}<tr{% if n==s.best %} class="top"{% endif %}><th scope="row">{{ n }}</th><td>{{ '%.3f'|format(m.accuracy) }}</td><td>{{ '%.3f'|format(m.precision) }}</td><td>{{ '%.3f'|format(m.recall) }}</td><td>{{ '%.3f'|format(m.f1) }}</td><td>{{ '%.3f'|format(m.auc) }}</td><td>{{ '%.3f'|format(m.cv_auc) }} ± {{ '%.3f'|format(m.cv_sd) }}</td></tr>{% endfor %}</tbody></table></div>
+<p class="fine">Highlighted row ranked first on cross-validated AUC and is the model used in the app. Precision: of patients flagged diabetic, how many truly are. Recall: of patients truly diabetic, how many were found.</p></div></section>
+<section class="shell sec"><h2>What the {{ s.best }} got right and wrong</h2>
+<div class="tw"><table class="cm"><thead><tr><th></th><th scope="col">Model says diabetic</th><th scope="col">Model says non-diabetic</th></tr></thead><tbody>
+<tr><th scope="row">Actually diabetic</th><td>{{ tp }} found</td><td>{{ fn }} missed</td></tr>
+<tr><th scope="row">Actually non-diabetic</th><td>{{ fp }} false alarms</td><td>{{ tn }} correctly cleared</td></tr></tbody></table></div>
+<p>Of {{ tp+fn }} diabetic patients, the model found {{ tp }} and missed {{ fn }}. Of {{ tn+fp }} non-diabetic patients, it cleared {{ tn }} and wrongly flagged {{ fp }}.</p>
+<h2>The models compared</h2><p>Each bar runs from 0 to 1; longer is better. The outlined panel is the model used in the app.</p>
+<div class="cmp">{% for n,m in s.models.items() %}<div class="mrow{% if n==s.best %} best{% endif %}"><h3>{{ n }}{% if n==s.best %} <span class="tag">Used in app</span>{% endif %}</h3>
+{% for lab,val,cls in [('ROC-AUC',m.auc,'a'),('Recall',m.recall,'b'),('Precision',m.precision,'c')] %}<div class="mbar"><span>{{ lab }}</span><div class="track"><i class="{{ cls }}" style="width:{{ (val*100)|round(1) }}%"></i></div><b>{{ '%.2f'|format(val) }}</b></div>{% endfor %}</div>{% endfor %}</div>
+<p class="fine"><b>What is ROC-AUC?</b> Pick one diabetic and one non-diabetic patient at random. ROC-AUC is the chance that the model gives the diabetic patient the higher score. 0.5 is a coin flip and 1.0 is perfect. It is worked out from the scores, so it does not depend on any threshold.</p>
+<h2>Try a different threshold</h2><p>Drag the slider to see how the results change. A lower threshold finds more diabetic patients but raises more false alarms.</p>
+<label for="thr">Threshold: <output id="thr-v">{{ '%.2f'|format(best.threshold) }}</output></label>
+<input id="thr" class="slider" type="range" min="0.05" max="0.95" step="0.01" value="{{ '%.2f'|format(best.threshold) }}">
+<p id="thr-out" aria-live="polite">Found <b id="o-tp"></b> · missed <b id="o-fn"></b> · false alarms <b id="o-fp"></b> · correctly cleared <b id="o-tn"></b><br>Recall <b id="o-rec"></b> · Precision <b id="o-prec"></b> · Specificity <b id="o-spec"></b></p></section>
+<section class="tint"><div class="shell sec"><h2>Research targets</h2><p>The study set two targets: ROC-AUC of at least 0.85 and recall of at least 75%. They are research goals for this project, not universal clinical standards.</p>
+<ul class="plain"><li>ROC-AUC {{ '%.2f'|format(best.auc) }}: {{ 'target met' if best.auc >= 0.85 else 'below target' }}.</li><li>Recall {{ (best.recall*100)|round|int }}%: {{ 'target met' if best.recall >= 0.75 else 'below target' }}.</li></ul>
+<p class="fine">With {{ tp+fn }} diabetic patients in the test set, treat these figures as estimates; the intervals above show the plausible range.</p></div></section>
+<section class="shell sec"><h2>What drives the predictions</h2>
+<p>Importance here is <b>permutation importance</b>: on the test set, one measurement at a time is shuffled and we record how much ROC-AUC drops. A bigger drop means the model leans on that measurement more. It shows what the model uses, not what causes diabetes, and correlated measurements can share credit.</p>
+{% set top = s.importance[0][1] %}<ul class="imp">{% for f,v in s.importance %}<li><span>{{ f|replace('_',' ') }}</span><i style="width:{{ [1, v/top*100]|max }}%"></i><b>{{ '%.3f'|format(v) }}</b></li>{% endfor %}</ul></section>
+<script>window.BEST={{ {'scores': best.scores, 'y': best.y}|tojson }};</script>{% endblock %}

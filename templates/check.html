@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% block main %}
+<section class="hero"><svg class="arcs" viewBox="0 0 480 360" aria-hidden="true" focusable="false"><path d="M0 360C40 120 200 24 480 8"/><path d="M0 360C80 200 240 96 480 56"/><path d="M0 360C140 280 300 176 480 112"/><path d="M0 360 480 0" class="dash"/></svg>
+<div class="shell hero-in"><p class="eyebrow">Screening aid</p>
+<h1>{% if res %}Check another patient{% else %}Know the diabetes risk in two minutes{% endif %}</h1>
+<p class="lede">Enter a few routine measurements. You get a risk level and a short note that explains it.</p>
+<ol class="steps"><li>Fill in the details</li><li>Press Check risk</li><li>Read the level and note</li></ol></div></section>
+{% if res %}<section class="shell pull"><article class="report" id="result" aria-labelledby="h-res">
+<header class="rhead"><div><p class="eyebrow">Result</p><h2 id="h-res" class="verdict {{ res.band|lower }}">{{ res.band }} risk</h2></div>
+<p class="score"><b>{{ res.pct }}</b><span>score out of 100</span></p></header>
+<div class="gauge" role="img" aria-label="Score {{ res.pct }} out of 100. Low, moderate and high zones.">
+<div class="zones"><span class="z zl" style="flex:{{ res.zones[0] }}">Low</span><span class="z zm" style="flex:{{ res.zones[1] }}">Moderate</span><span class="z zh" style="flex:{{ res.zones[2] }}">High</span></div>
+<i class="pin" style="left:{{ res.pct }}%"></i></div>
+<div class="rbody"><section><h3 class="first">What moved the score</h3><ul class="chips">{% for n,d in res.drivers %}<li class="{{ 'up' if d>0 else 'dn' }}"><svg width="18" height="18" aria-hidden="true"><use href="#{{ 'i-up' if d>0 else 'i-down' }}"/></svg>{{ n|capitalize }} {{ 'raised' if d>0 else 'lowered' }} it</li>{% endfor %}</ul></section>
+<section><h3 class="first">Summary note</h3><p class="lead">{{ res.lead }}</p>
+{% if res.warn %}<p class="warn"><svg width="20" height="20" aria-hidden="true"><use href="#i-alert"/></svg><span>{{ res.warn }}</span></p>{% endif %}
+<p class="next"><b>Next step</b>{{ res.next }}</p></section></div>
+<p class="disc">Research prototype. Not a substitute for professional medical diagnosis. The score is not a calibrated probability, and only a laboratory test can confirm diabetes. BMI used: {{ res.bmi }}.</p></article></section>{% endif %}
+<section class="shell {{ 'gap' if res else 'pull' }}"><form class="sheet" method="post" action="/#result" novalidate>
+{% if errs %}<ul class="errs" role="alert">{% for e in errs %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+{% for g, fs in groups %}<fieldset><legend>{{ g }}</legend><div class="grid">
+{% for f in fs %}<div class="field">
+{% if f.opts %}<span class="lbl" id="l-{{ f.k }}">{{ f.l }}</span><div class="seg" role="radiogroup" aria-labelledby="l-{{ f.k }}">{% for o in f.opts %}<input type="radio" id="{{ f.k }}-{{ loop.index }}" name="{{ f.k }}" value="{{ o }}" required{% if v.get(f.k)==o %} checked{% endif %}><label for="{{ f.k }}-{{ loop.index }}">{{ o }}</label>{% endfor %}</div>
+{% else %}<label class="lbl" for="{{ f.k }}">{{ f.l }}{% if f.u %} <span class="u">{{ f.u }}</span>{% endif %}</label>
+<input id="{{ f.k }}" name="{{ f.k }}" type="number" inputmode="decimal" min="{{ f.lo }}" max="{{ f.hi }}" step="{{ f.st }}" {% if not f.opt %}required{% endif %} value="{{ '' if v.get(f.k) is none or v.get(f.k)!=v.get(f.k) else v.get(f.k) }}">{% endif %}
+{% if f.h %}<small>{{ f.h }}</small>{% endif %}</div>{% endfor %}</div></fieldset>{% endfor %}
+<button class="btn" type="submit">Check risk</button></form></section>{% endblock %}
